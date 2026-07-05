@@ -1,0 +1,157 @@
+/* ═══════════════════════════════════════════════════════════════
+   ANIMATIONS — Micro-interactions & Transitions
+   ═══════════════════════════════════════════════════════════════ */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(100%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%) scale(0.9);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+  50%      { box-shadow: 0 0 12px 4px var(--accent-glow); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ── Loading Skeleton ── */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-2) 25%,
+    var(--bg-surface-3) 50%,
+    var(--bg-surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: var(--radius-sm);
+}
+
+/* ── Smooth Panel Transitions ── */
+.panel-transition {
+  transition:
+    width var(--transition-slow),
+    height var(--transition-slow),
+    opacity var(--transition-normal);
+}
+
+/* ── Button Press Effect ── */
+.btn:active {
+  transform: scale(0.97);
+}
+
+/* ── Viewport Overlay Fade ── */
+.viewport-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.viewport-overlay .watermark {
+  position: absolute;
+  bottom: var(--space-6);
+  left: var(--space-6);
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  opacity: 0.5;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.04em;
+}
+
+/* ── State Indicator Pulse ── */
+.state-indicator {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: var(--space-3);
+}
+
+.state-indicator.sliding {
+  background: var(--color-danger);
+  animation: pulse-glow 1.5s infinite;
+  --accent-glow: rgba(248, 113, 113, 0.4);
+}
+
+.state-indicator.transition {
+  background: var(--color-warning);
+  animation: pulse-glow 1s infinite;
+  --accent-glow: rgba(251, 191, 36, 0.4);
+}
+
+.state-indicator.rolling {
+  background: var(--color-success);
+}
+
+.state-indicator.idle {
+  background: var(--text-tertiary);
+}
