@@ -94,19 +94,19 @@ export class HookBallModel {
       body.velocity.z / speed
     );
 
-    // Cross product: ω̂ × v̂
-    this._crossProduct.set(
-      this._spinAxis.y * this._velDir.z - this._spinAxis.z * this._velDir.y,
-      this._spinAxis.z * this._velDir.x - this._spinAxis.x * this._velDir.z,
-      this._spinAxis.x * this._velDir.y - this._spinAxis.y * this._velDir.x
-    );
+    // Perpendicular vector to velocity in XZ plane (p_hat): (-v.z, 0, v.x)
+    this.hookDirection.set(-this._velDir.z, 0, this._velDir.x);
 
-    // sin(θ) = |ω̂ × v̂|
-    const sinTheta = this._crossProduct.length();
+    // Calculate projection of spin axis onto velocity vector.
+    // In bowling terms, if the spin axis is tilted by angle θ from the X-axis,
+    // and velocity is along Z, this dot product evaluates exactly to sin(θ)!
+    // It perfectly captures the degree of lateral slip.
+    const dotProduct = this._spinAxis.x * this._velDir.x + this._spinAxis.z * this._velDir.z;
+    const sinTheta = Math.abs(dotProduct);
     this.currentSinTheta = sinTheta;
 
     if (sinTheta < 0.001) {
-      // ω̂ parallel to v̂ → no lateral force → Hook terminates
+      // Spin axis is perpendicular to velocity → pure forward roll → Hook terminates
       outForce.set(0, 0, 0);
       this.currentHookForce = 0;
       return;
@@ -116,26 +116,13 @@ export class HookBallModel {
     const forceMag = mu * normalForce * sinTheta;
     this.currentHookForce = forceMag;
 
-    // Direction: normalize(ω̂ × v̂) — perpendicular to velocity
-    // Only use X and Z components (lateral force on the lane surface)
-    const dirLen = Math.sqrt(this._crossProduct.x * this._crossProduct.x +
-                             this._crossProduct.z * this._crossProduct.z);
-
-    if (dirLen < 0.001) {
-      outForce.set(0, 0, 0);
-      return;
-    }
-
-    this.hookDirection.set(
-      this._crossProduct.x / dirLen,
-      0,
-      this._crossProduct.z / dirLen
-    );
-
+    // Direction: p_hat * sign(dotProduct)
+    // If dotProduct > 0 (tilted left), hooks left (-X).
+    const sign = Math.sign(dotProduct);
     outForce.set(
-      this.hookDirection.x * forceMag,
+      this.hookDirection.x * sign * forceMag,
       0,
-      this.hookDirection.z * forceMag
+      this.hookDirection.z * sign * forceMag
     );
   }
 }

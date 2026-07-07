@@ -131,9 +131,21 @@ export class FrictionModel {
     // Friction force magnitude: F = μk × N
     const frictionMag = mu_k * normalForce;
 
-    // Friction direction: opposes contact velocity
-    const dirX = -cv.x / cvSpeed;
-    const dirZ = -cv.z / cvSpeed;
+    // Anisotropic friction: lateral sliding friction is significantly reduced
+    // so the ball doesn't hook prematurely while sliding in the oil zone.
+    const LATERAL_FRICTION_FACTOR = 0.1; // 10% lateral grip during sliding
+
+    let dirX = -cv.x * LATERAL_FRICTION_FACTOR;
+    let dirZ = -cv.z;
+
+    const biasedSpeed = Math.sqrt(dirX * dirX + dirZ * dirZ);
+    if (biasedSpeed > 0.001) {
+      dirX /= biasedSpeed;
+      dirZ /= biasedSpeed;
+    } else {
+      dirX = 0;
+      dirZ = 0;
+    }
 
     // F_friction (opposes sliding at contact point)
     outForce.set(

@@ -130,6 +130,22 @@ export class RigidBody {
   }
 
   /**
+   * Has the pin fallen over? (Tilted more than 45 degrees or fallen in pit)
+   * @returns {boolean}
+   */
+  get isFallen() {
+    if (this.colliderType !== ColliderType.CAPSULE) return false;
+    
+    // The local UP vector is (0,1,0). Rotated by quaternion, its Y component is:
+    // up.y = 1 - 2 * (q.x*q.x + q.z*q.z)
+    const upY = 1 - 2 * (this.quaternion.x * this.quaternion.x + this.quaternion.z * this.quaternion.z);
+    
+    // If upY < 0.707 (cos 45 deg), it's tilted more than 45 degrees.
+    // Or if its center is below 0 (fell into the pit).
+    return upY < 0.707 || this.position.y <= 0;
+  }
+
+  /**
    * Get speed (magnitude of velocity).
    * @returns {number}
    */
@@ -300,9 +316,11 @@ export class RigidBody {
     const r = this.colliderParams.radius || 0.03;
     const halfInner = halfHeight - r;
 
-    // Local-space endpoints along Y axis
-    const localA = new Vec3(0, -halfInner, 0);
-    const localB = new Vec3(0, halfInner, 0);
+    // Local-space endpoints along Y axis, shifted by the Center of Mass offset
+    // If CM is lower than the geometric center, cmOffset is negative, shifting the shape UP relative to CM.
+    const cmOffset = this.colliderParams.cmOffset || 0;
+    const localA = new Vec3(0, -halfInner - cmOffset, 0);
+    const localB = new Vec3(0, halfInner - cmOffset, 0);
 
     // Rotate by quaternion
     const worldA = this.quaternion.rotateVector(localA).add(this.position);

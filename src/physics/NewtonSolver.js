@@ -82,10 +82,13 @@ export class NewtonSolver {
     const contactVelocity = this.frictionModel.computeContactVelocity(body, radius);
     const contactSpeed = contactVelocity.length();
 
-    // Update motion state based on contact velocity
-    if (contactSpeed > 0.1) {
+    // Update motion state based on FORWARD contact velocity (Z axis)
+    // A ball can be "rolling" forward while still slipping laterally (Hooking).
+    const forwardSlip = Math.abs(contactVelocity.z);
+    
+    if (forwardSlip > 0.1) {
       body.motionState = MotionState.SLIDING;
-    } else if (contactSpeed > 0.01) {
+    } else if (forwardSlip > 0.01) {
       body.motionState = MotionState.TRANSITION;
     } else {
       body.motionState = MotionState.ROLLING;
@@ -107,6 +110,15 @@ export class NewtonSolver {
     if (isBall && (body.motionState === MotionState.ROLLING || body.motionState === MotionState.TRANSITION)) {
       this.hookModel.computeHookForce(body, mu_k, mg, this._hookForce);
       body.applyForce(this._hookForce);
+      
+      // Hook force is applied at the contact point, so it generates torque!
+      // This torque reduces w.z, aligning the spin axis with velocity and terminating the hook.
+      this._torque.set(
+        -radius * this._hookForce.z,
+        0,
+        radius * this._hookForce.x
+      );
+      body.applyTorque(this._torque);
     }
 
     // ── Compute accelerations from accumulated forces ──

@@ -117,17 +117,24 @@ export class PhysicsWorld {
 
     // ── Pins ──
     for (let i = 0; i < 10; i++) {
+      const pinPos = PIN_POSITIONS[i];
+      const pinCMHeight = 0.145; // Real pin center of mass is ~14.5cm from base (bottom-heavy)
+      const cmOffset = pinCMHeight - (PIN_HEIGHT / 2); // -0.045m shift
+
       const pin = new RigidBody({
         id: `pin_${i}`,
-        label: `Pin #${i + 1}`,
+        label: `Pin ${i + 1}`,
         mass: PIN_MASS,
         inertia: PIN_INERTIA,
         colliderType: ColliderType.CAPSULE,
-        colliderParams: {
-          radius: PIN_COLLISION_RADIUS,
-          height: PIN_HEIGHT,
-        },
+        colliderParams: { radius: PIN_COLLISION_RADIUS, height: PIN_HEIGHT, cmOffset: cmOffset },
       });
+
+      pin.setPosition(
+        pinPos.x,
+        pinCMHeight, // Spawn at CM height so base touches the floor
+        PIN_DECK_DISTANCE + pinPos.z
+      );
       this.pins.push(pin);
       this.bodies.push(pin);
     }
@@ -149,14 +156,14 @@ export class PhysicsWorld {
     const theta = this.launchParams.spinAxisAngle;
     const omegaMag = this.launchParams.angularVelocity;
 
-    // Spin axis: rotated θ from Z toward X in the XZ plane
-    // When θ = 0: spin axis = (0, 0, 1) → no Hook (straight ball)
+    // Spin axis: rotated θ from X toward Z in the XZ plane
+    // When θ = 0: spin axis = (1, 0, 0) → forward roll (straight ball)
     // When θ = π/6: spin axis tilted → Hook ball
-    // When θ = π/2: spin axis = (1, 0, 0) → maximum Hook (curve ball)
+    // When θ = π/2: spin axis = (0, 0, 1) → rifle spin (no forward roll, pure lateral slip)
     this.ball.setAngularVelocity(
-      omegaMag * Math.sin(theta),    // X component
+      omegaMag * Math.cos(theta),    // X component (forward roll)
       omegaMag * 0.1,                // Small Y spin for realism
-      omegaMag * Math.cos(theta)     // Z component
+      omegaMag * Math.sin(theta)     // Z component (hook inducing spin)
     );
 
     this.ball.quaternion.identity();
@@ -174,7 +181,7 @@ export class PhysicsWorld {
 
       pin.setPosition(
         pinPos.x,
-        PIN_HEIGHT / 2,
+        0.145, // CM Height
         PIN_DECK_DISTANCE + pinPos.z
       );
       pin.setVelocity(0, 0, 0);
@@ -291,14 +298,6 @@ export class PhysicsWorld {
           depth: contact.depth,
         });
       }
-
-      // Mark pins as knocked
-      if (contact.bodyA.colliderType === ColliderType.CAPSULE) {
-        contact.bodyA.knocked = true;
-      }
-      if (contact.bodyB && contact.bodyB.colliderType === ColliderType.CAPSULE) {
-        contact.bodyB.knocked = true;
-      }
     }
 
     // Floor/wall collisions for all bodies
@@ -384,7 +383,7 @@ export class PhysicsWorld {
    */
   _getResults() {
     return {
-      pinsKnocked: this.pins.filter(p => p.knocked).length,
+      pinsKnocked: this.pins.filter(p => p.isFallen).length,
       totalCollisions: this.totalCollisions,
       simTime: this.simTime,
       ballFinalPosition: this.ball.position.clone(),
@@ -426,12 +425,12 @@ export class PhysicsWorld {
         id: p.id,
         position: p.position,
         quaternion: p.quaternion,
-        knocked: p.knocked,
+        isFallen: p.isFallen,
         awake: p.awake,
       })),
       simTime: this.simTime,
       totalCollisions: this.totalCollisions,
-      pinsKnocked: this.pins.filter(p => p.knocked).length,
+      pinsKnocked: this.pins.filter(p => p.isFallen).length,
       physicsTime: this.physicsTime,
       trajectory: this.trajectoryHistory,
     };

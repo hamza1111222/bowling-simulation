@@ -54,17 +54,19 @@ export class Integrator {
     body.quaternion.integrateAngularVelocity(body.angularVelocity, dt);
 
     // ═══ DAMPING (numerical stability & fallen pins) ═══
-    let linearDamping = 0.999;
-    let angularDamping = 0.998;
+    // Base damping per second (was 0.999 per 60Hz frame -> 0.999^60 = 0.941 per second)
+    let linearDampingPerSec = 0.941;
+    let angularDampingPerSec = 0.886; // 0.998^60
 
     // Aggressive damping for fallen pins to stop them from "dancing" on the floor
-    if (body.knocked) {
-      linearDamping = 0.95;
-      angularDamping = 0.85; // Heavy angular damping to kill rocking motion
+    if (body.isFallen) {
+      linearDampingPerSec = 0.5; // let it slide a bit
+      angularDampingPerSec = 0.5; // let it tumble to sweep other pins, but still stop eventually
     }
 
-    body.velocity.scale(linearDamping);
-    body.angularVelocity.scale(angularDamping);
+    // Apply frame-rate independent damping
+    body.velocity.scale(Math.pow(linearDampingPerSec, dt));
+    body.angularVelocity.scale(Math.pow(angularDampingPerSec, dt));
 
     // ═══ SLEEP CHECK ═══
     const speed = body.velocity.length();

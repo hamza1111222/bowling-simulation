@@ -281,20 +281,120 @@ export class CollisionResolver {
    */
   resolveFloor(contact, integrator) {
     const { bodyA, normal, depth, contactPoint } = contact;
+    
+    // Vector from center of mass to contact point
+    const rA = sub(contactPoint, bodyA.position);
+    
+    // Contact velocity: v_contact = v + ω x r
+    const vA_contact = new Vec3(
+      bodyA.velocity.x + (bodyA.angularVelocity.y * rA.z - bodyA.angularVelocity.z * rA.y),
+      bodyA.velocity.y + (bodyA.angularVelocity.z * rA.x - bodyA.angularVelocity.x * rA.z),
+      bodyA.velocity.z + (bodyA.angularVelocity.x * rA.y - bodyA.angularVelocity.y * rA.x)
+    );
 
-    // Simple floor bounce
-    const vn = dot(bodyA.velocity, normal);
+    const vn = dot(vA_contact, normal);
 
+    // If approaching the floor, apply bounce and friction impulse
     if (vn < 0) {
       const e = bodyA.colliderType === 'sphere' ? RESTITUTION_BALL_FLOOR : RESTITUTION_PIN_FLOOR;
-      const jn = -(1 + e) * vn;
-
-      bodyA.velocity.addScaled(normal, jn);
+      
+      // Calculate angular factor for impulse denominator
+      // rxn = rA x normal
+      const rxn = new Vec3(
+        rA.y * normal.z - rA.z * normal.y,
+        rA.z * normal.x - rA.x * normal.z,
+        rA.x * normal.y - rA.y * normal.x
+      );
+      
+      const invI = bodyA.inverseInertia;
+      const rxn_I = new Vec3(rxn.x * invI, rxn.y * invI, rxn.z * invI);
+      
+      // torqueCrossR = rxn_I x rA
+      const torqueCrossR = new Vec3(
+        rxn_I.y * rA.z - rxn_I.z * rA.y,
+        rxn_I.z * rA.x - rxn_I.x * rA.z,
+        rxn_I.x * rA.y - rxn_I.y * rA.x
+      );
+      
+      const angularFactor = dot(torqueCrossR, normal);
+      const denominator = bodyA.inverseMass + angularFactor;
+      
+      const j = -(1 + e) * vn / denominator;
+      
+      // Apply normal impulse
+      const impulse = new Vec3(normal.x * j, normal.y * j, normal.z * j);
+      bodyA.applyImpulseAtPoint(impulse, contactPoint);
+      
+      // Apply floor friction impulse
+      // v_tangent = vA_contact - vn * normal
+      const vTangent = new Vec3(
+        vA_contact.x - vn * normal.x,
+        vA_contact.y - vn * normal.y,
+        vA_contact.z - vn * normal.z
+      );
+      
+      const vtLen = vTangent.length();
+      if (vtLen > 0.01) {
+        const t = new Vec3(vTangent.x / vtLen, vTangent.y / vtLen, vTangent.z / vtLen);
+        
+        // rxn for tangent
+        const rxt = new Vec3(
+          rA.y * t.z - rA.z * t.y,
+          rA.z * t.x - rA.x * t.z,
+          rA.x * t.y - rA.y * t.x
+        );
+        const rxt_I = new Vec3(rxt.x * invI, rxt.y * invI, rxt.z * invI);
+        const tCrossR = new Vec3(
+          rxt_I.y * rA.z - rxt_I.z * rA.y,
+          rxt_I.z * rA.x - rxt_I.x * rA.z,
+          rxt_I.x * rA.y - rxt_I.y * rA.x
+        );
+        
+        const denomT = bodyA.inverseMass + dot(tCrossR, t);
+        const jt = -vtLen / denomT;
+        
+        // Coulomb friction limit
+        const mu = bodyA.colliderType === 'sphere' ? 0.1 : 0.3; // Pins slide with mu=0.3
+        const maxFriction = j * mu;
+        const clampedJt = Math.max(jt, -maxFriction);
+        
+        const frictionImpulse = new Vec3(t.x * clampedJt, t.y * clampedJt, t.z * clampedJt);
+        bodyA.applyImpulseAtPoint(frictionImpulse, contactPoint);
+      }
     }
 
     // Position correction: push body out of floor
     if (depth > 0) {
-      bodyA.position.addScaled(normal, depth);
+      // For capsules, we only want to correct the endpoint, but we push the whole body.
+      // A small slop prevents jitter
+      const correction = Math.max(depth - PENETRATION_SLOP, 0) * PENETRATION_CORRECTION;
+      if (correction > 0) {
+        bodyA.position.addScaled(normal, correction);
+        
+        // --- FIX FOR TILTED PINS FREEZING ---
+        // Basic position correction translates the CM without generating torque.
+        // For a capsule with a rounded base, resting at a tilt should generate a massive tipping torque
+        // because the contact point is offset from the center of mass.
+        // We simulate the resting normal force torque here to ensure tilted pins fall over.
+        if (bodyA.colliderType === 'capsule' && !bodyA.isFallen) {
+          // Approximate resting normal force (mg)
+          const mg = bodyA.mass * 9.81;
+          
+          // Torque = rA x Normal
+          const tippingTorque = new Vec3(
+            rA.y * normal.z - rA.z * normal.y,
+            rA.z * normal.x - rA.x * normal.z,
+            rA.x * normal.y - rA.y * normal.x
+          );
+          
+          // Scale torque by mg
+          tippingTorque.scale(mg); 
+          bodyA.applyTorque(tippingTorque);
+          
+          // Wake up the body so it can fall!
+          integrator.wakeUp(bodyA);
+        }
+      }
     }
   }
 

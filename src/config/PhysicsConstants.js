@@ -41,8 +41,8 @@ export const PIN_HEIGHT = 0.38;
 /** Pin base radius in meters (diameter 5.4 cm) */
 export const PIN_BASE_RADIUS = 0.027;
 
-/** Pin capsule collision radius (slightly wider for stability) */
-export const PIN_COLLISION_RADIUS = 0.03;
+/** Pin capsule collision radius (matched to pin belly for proper chain reactions) */
+export const PIN_COLLISION_RADIUS = 0.06;
 
 /** Pin moment of inertia (approximated as cylinder) */
 export const PIN_INERTIA = (1 / 12) * PIN_MASS * (3 * PIN_BASE_RADIUS * PIN_BASE_RADIUS + PIN_HEIGHT * PIN_HEIGHT);
@@ -108,8 +108,8 @@ export const RESTITUTION_PIT = 0.0;
 //  SIMULATION PARAMETERS
 // ═══════════════════════════════════════════════════════
 
-/** Fixed physics timestep in seconds (60 steps/second) */
-export const FIXED_TIMESTEP = 1 / 60;
+/** Fixed physics timestep in seconds (240Hz for high-fidelity collisions and no tunneling) */
+export const FIXED_TIMESTEP = 1 / 240;
 
 /** Maximum accumulated time before physics steps are capped */
 export const MAX_ACCUMULATOR = 0.1;

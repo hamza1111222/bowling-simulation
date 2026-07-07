@@ -260,7 +260,7 @@ export class UIManager {
     
     const presets = [
       { name: '🎯 Straight Shot', params: { velocity: 8.0, spinAxisAngle: 0, angularVelocity: 0, laneOffset: 0.0, releaseHeight: 0.0 } },
-      { name: '🌪️ Pro Hook (Left)', params: { velocity: 7.5, spinAxisAngle: -45 * Math.PI / 180, angularVelocity: 40.0, laneOffset: 0.25, releaseHeight: 0.0 } },
+      { name: '🌪️ Pro Hook (Left)', params: { velocity: 6.0, spinAxisAngle: 30 * Math.PI / 180, angularVelocity: 35.0, laneOffset: 0.15, releaseHeight: 0.0 } },
       { name: '🚫 Gutter Ball', params: { velocity: 6.0, spinAxisAngle: 0, angularVelocity: 0, laneOffset: -0.6, releaseHeight: 0.0 } }
     ];
 
@@ -302,7 +302,7 @@ export class UIManager {
 
     // Fix spin angle calculation for initial render since it's stored in radians
     const spinAngleDeg = params.spinAxisAngle * 180 / Math.PI;
-    container.appendChild(this._slider('Spin Angle', 'θ', '°', -90, 90, spinAngleDeg, 5, (v) => {
+    container.appendChild(this._slider('Spin Angle (+R/-L)', 'θ', '°', -90, 90, spinAngleDeg, 5, (v) => {
       this.physics.setLaunchParams({ spinAxisAngle: v * Math.PI / 180 });
     }, 'slider-angle'));
 
